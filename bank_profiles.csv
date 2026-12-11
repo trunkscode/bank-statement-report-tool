@@ -1,0 +1,7 @@
+profile,standard_column,bank_column
+fake_bank,Date,Date
+fake_bank,Narration,Narration
+fake_bank,Ref No,Ref No
+fake_bank,Debit,Debit
+fake_bank,Credit,Credit
+fake_bank,Balance,Balance
