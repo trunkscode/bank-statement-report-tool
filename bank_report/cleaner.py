@@ -142,8 +142,9 @@ def clean_row(raw, date_order):
             else:
                 row["Amount"] = (row["Credit"] or Decimal("0")) - (row["Debit"] or Decimal("0"))
 
-    row["issues"] = issues
-    row["raw"] = raw                                     # keep the original text for Needs Review
+    row["issues"] = issues                               # problems: row is left out of totals
+    row["notes"] = []                                    # info only: row still counts (used from Step 5)
+    row["raw"] = raw                                    # keep the original text for Needs Review
     return row
 
 
