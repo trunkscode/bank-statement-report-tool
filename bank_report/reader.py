@@ -24,6 +24,11 @@ from pathlib import Path
 STANDARD_COLUMNS = ["Date", "Narration", "Ref No", "Debit", "Credit", "Amount", "Balance"]
 ALWAYS_REQUIRED = ["Date", "Narration", "Balance"]
 
+# Settings are extra lines in bank_profiles.csv that are not columns.
+# Each has a default and a list of allowed values.
+SETTING_DEFAULTS = {"date_order": "day_first"}
+SETTING_ALLOWED = {"date_order": {"day_first", "month_first"}}
+
 # A row counts as a totals line if a whole cell equals one of these
 # (and the Date cell is empty). Whole-cell match, so "UPI-TOTAL GAS" is safe.
 TOTALS_WORDS = {"TOTAL", "TOTALS", "GRAND TOTAL", "CLOSING BALANCE"}
@@ -42,7 +47,11 @@ def _norm(text):
 # 1. Load the bank profile (like a SnapLogic account/config: settings, not code)
 # ---------------------------------------------------------------------------
 def load_profile(profiles_file, profile_name):
-    """Return {standard column: bank column} for one bank, e.g. {"Debit": "Withdrawal Amt."}."""
+    """
+    Return (columns, settings) for one bank:
+      columns  : {standard column: bank column}, e.g. {"Debit": "Withdrawal Amt."}
+      settings : {setting name: value},          e.g. {"date_order": "day_first"}
+    """
     profiles_file = Path(profiles_file)
     if not profiles_file.exists():
         raise ReaderError(f"Profiles file not found: {profiles_file}")
@@ -52,14 +61,23 @@ def load_profile(profiles_file, profile_name):
         all_rows = list(csv.DictReader(f))
 
     mapping = {}
+    settings = dict(SETTING_DEFAULTS)
     for row in all_rows:
         if _norm(row.get("profile") or "") == _norm(profile_name):
             standard = (row.get("standard_column") or "").strip()
             bank = (row.get("bank_column") or "").strip()
+            if standard in SETTING_DEFAULTS:                 # a setting line, not a column
+                value = bank.casefold()
+                if value not in SETTING_ALLOWED[standard]:
+                    raise ReaderError(
+                        f"Profile '{profile_name}': {standard} must be one of "
+                        f"{', '.join(sorted(SETTING_ALLOWED[standard]))}, not '{bank}'")
+                settings[standard] = value
+                continue
             if standard not in STANDARD_COLUMNS:
                 raise ReaderError(
-                    f"Profile '{profile_name}': '{standard}' is not a known standard column. "
-                    f"Use one of: {', '.join(STANDARD_COLUMNS)}")
+                    f"Profile '{profile_name}': '{standard}' is not a known standard column "
+                    f"or setting. Use one of: {', '.join(STANDARD_COLUMNS + list(SETTING_DEFAULTS))}")
             mapping[standard] = bank
 
     if not mapping:
@@ -76,7 +94,7 @@ def load_profile(profiles_file, profile_name):
     if missing:
         raise ReaderError(f"Profile '{profile_name}' is missing: {', '.join(missing)}")
 
-    return mapping
+    return mapping, settings
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +147,7 @@ def read_statement(statement_file, profiles_file, profile_name):
       kept_rows     : list of {"line": n, "Date": "...", "Narration": "...", ...}  (raw text)
       dropped_lines : list of {"line": n, "reason": "...", "text": "..."}
     """
-    profile = load_profile(profiles_file, profile_name)
+    profile, _settings = load_profile(profiles_file, profile_name)   # settings are used in Step 4
 
     statement_file = Path(statement_file)
     if not statement_file.exists():
@@ -171,6 +189,11 @@ def read_statement(statement_file, profiles_file, profile_name):
 # Quick manual check: python -m bank_report.reader
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
+    import sys
+
+    # Windows may print with an old encoding (cp1252) that has no ₹ sign. UTF-8 has every character.
+    sys.stdout.reconfigure(encoding="utf-8")
+
     header_line, kept, dropped = read_statement(
         "sample_data/fake_statement.csv", "bank_profiles.csv", "fake_bank")
 
