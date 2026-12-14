@@ -1,0 +1,15 @@
+keyword,category,applies_to
+REFUND,Refunds,credit
+SALARY,Salary,credit
+CLIENT PAYMENT,Income,credit
+INTEREST,Interest,credit
+SWIGGY,Food,debit
+ZOMATO,Food,debit
+BIGBASKET,Groceries,debit
+DMART,Groceries,debit
+AMAZON,Shopping,debit
+UBER,Transport,debit
+ELECTRICITY,Utilities,debit
+AIRTEL,Utilities,debit
+LANDLORD,Rent,debit
+ATM,Cash Withdrawal,debit
