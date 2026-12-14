@@ -194,7 +194,7 @@ def _what_to_do(r):
     return "\n".join(unique) or "Check this row in the CSV."
 
 
-def _review_rows(s):
+def review_rows(s):
     """Rows to review: this month's left-out rows, counted rows with notes, and undated rows."""
     with_notes = [r for r in s["counted_rows"] if r["notes"]]
     rows = s["left_out_rows"] + with_notes + s["undated_rows"]
@@ -202,7 +202,7 @@ def _review_rows(s):
 
 
 def _write_needs_review(sheet, s):
-    review = _review_rows(s)
+    review = review_rows(s)
 
     # The original columns, in the order the reader found them (e.g. Date, Narration, Ref No, ...)
     raw_columns = []
@@ -286,4 +286,4 @@ if __name__ == "__main__":
         print(f"  Summary      : {len(s['categories'])} categories, balance check "
               f"{'matches' if s['balance_ok'] else 'FAILED'}")
         print(f"  Transactions : {len(s['counted_rows'])} rows")
-        print(f"  Needs Review : {len(_review_rows(s))} rows")
+        print(f"  Needs Review : {len(review_rows(s))} rows")
