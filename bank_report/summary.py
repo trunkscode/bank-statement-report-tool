@@ -28,6 +28,25 @@ from bank_report.categoriser import UNCATEGORISED
 ZERO = Decimal("0.00")
 
 
+def _opening_balance(rows, month_rows):
+    """
+    Balance just before the month's first row.
+      - Normally: the Balance of the last row BEFORE this month in the file.
+      - First month in the file (no earlier row): first row's Balance minus its Amount.
+    Returns None if it can't be worked out.
+    """
+    if not month_rows:
+        return None
+    first_index = next(i for i, r in enumerate(rows) if r is month_rows[0])
+    earlier = [r["Balance"] for r in rows[:first_index] if r["Balance"] is not None]
+    if earlier:
+        return earlier[-1]
+    first = month_rows[0]
+    if first["Balance"] is None or first["Amount"] is None:
+        return None
+    return first["Balance"] - first["Amount"]
+
+
 def summarise_month(rows, year, month):
     """
     Build the summary for one month, e.g. summarise_month(rows, 2026, 10).
@@ -57,16 +76,17 @@ def summarise_month(rows, year, month):
     money_in = sum((l["Money in"] for l in categories), ZERO)
     money_out = sum((l["Money out"] for l in categories), ZERO)
 
-    # 3. Headline balances, taken from the statement's own Balance column
-    with_balance = [r for r in counted if r["Balance"] is not None]
-    if with_balance:
-        first, last = with_balance[0], with_balance[-1]
-        opening = first["Balance"] - first["Amount"]    # balance just before the month's first row
-        closing = last["Balance"]                        # balance after the month's last row
+    # 3. Headline balances, taken from the statement's own Balance column.
+    #    We use ALL rows here (also left-out ones): the Balance column is what the bank says,
+    #    so a missing or unreadable row in the totals makes the check fail, as it should.
+    opening = _opening_balance(rows, month_rows)
+    month_balances = [r["Balance"] for r in month_rows if r["Balance"] is not None]
+    closing = month_balances[-1] if month_balances else None     # balance after the month's last row
+    if opening is not None and closing is not None:
         expected_closing = opening + money_in - money_out
         balance_ok = expected_closing == closing
     else:
-        opening = closing = expected_closing = balance_ok = None
+        expected_closing = balance_ok = None
 
     # 4. Plain-language warnings for the headline
     warnings = []

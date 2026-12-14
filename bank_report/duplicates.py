@@ -34,11 +34,19 @@ def find_duplicates(rows):
     # 1. Exact duplicates: remember the first line for each exact key.
     first_seen = {}
     exact_duplicates = []
-    for row in rows:
+    for index, row in enumerate(rows):
         key = _exact_key(row)
         if key in first_seen:
             original_line = first_seen[key]
-            row["issues"].append(f"Duplicate: exact copy of line {original_line}")
+            text = f"Duplicate: exact copy of line {original_line}."
+            # A copy of the row directly above repeats its balance, so the balance check (Step 4)
+            # also fails. That is not a second problem but proof of the copy: show one reason.
+            mismatches = [i for i in row["issues"] if i.startswith("Balance: mismatch")]
+            if mismatches and index > 0 and rows[index - 1]["line"] == original_line:
+                for issue in mismatches:
+                    row["issues"].remove(issue)
+                text += " The balance did not change, which confirms it is a copy."
+            row["issues"].append(text)
             exact_duplicates.append((row["line"], original_line))
         else:
             first_seen[key] = row["line"]
